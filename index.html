@@ -1,0 +1,1667 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2027 海運時效與月結關工具箱</title>
+  <meta property="og:title" content="2027 海運時效與月結關工具箱" />
+  <meta property="og:description" content="快速查詢船期時效、生成回覆客人訊息與月結關通知信，自動避開週末與 2027 年放假日。" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230284c7'/%3E%3Cpath d='M14 38h36l-4 10H18l-4-10zm6-10h24l4 8H16l4-8zm6-7h12v5H26v-5z' fill='%23ffffff'/%3E%3Cpath d='M10 53c5-3 10-3 15 0s10 3 15 0 10-3 14 0' fill='none' stroke='%23bae6fd' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap');
+
+    body {
+      font-family: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: radial-gradient(circle at top left, #eef6ff 0%, #f8fafc 45%, #eef2f6 100%);
+      min-height: 100vh;
+    }
+
+    /* 精簡乾淨的卡片與區塊層次 */
+    .surface-card {
+      background-color: rgba(255, 255, 255, 0.96);
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      box-shadow: 0 6px 24px -6px rgba(15, 23, 42, 0.06), 0 2px 6px -1px rgba(15, 23, 42, 0.04);
+    }
+
+    .shipping-card {
+      width: 100%;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 20px;
+      background-color: #ffffff;
+      box-shadow: 0 6px 20px -6px rgba(15, 23, 42, 0.08);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .shipping-card:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 10px 24px -6px rgba(15, 23, 42, 0.11);
+    }
+
+    .shipping-title {
+      color: #1e293b;
+      border-bottom: 1.5px solid #e2e8f0;
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+      font-size: 1.15rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .section-deadline {
+      background-color: #fffbeb;
+      padding: 13px 15px;
+      border-left: 4px solid #f59e0b;
+      border-radius: 10px;
+      margin-bottom: 12px;
+    }
+
+    .section-transit {
+      background-color: #f0f9ff;
+      padding: 13px 15px;
+      border-left: 4px solid #0284c7;
+      border-radius: 10px;
+      margin-bottom: 12px;
+    }
+
+    .section-delivery {
+      background-color: #f0fdf4;
+      padding: 13px 15px;
+      border-left: 4px solid #16a34a;
+      border-radius: 10px;
+    }
+
+    .script-textarea {
+      font-family: 'Noto Sans TC', monospace;
+      line-height: 1.8;
+    }
+  </style>
+</head>
+<body class="p-3 sm:p-6 md:p-8 text-slate-800">
+  <div class="max-w-4xl mx-auto space-y-5">
+    <!-- 頂部主標題、分頁切換與共用設定開關 -->
+    <header class="surface-card p-4 sm:p-6 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div class="space-y-1">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <h1 class="text-lg sm:text-2xl font-bold tracking-tight text-slate-900">
+              2027 海運時效與月結關工具箱
+            </h1>
+            <span class="text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-200 px-2.5 py-0.5 rounded-full">
+              二〇二七年度
+            </span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-500">
+            快速查詢船期時效、生成回覆客人訊息與月結關通知信，自動避開週末與二〇二七年放假日。
+          </p>
+        </div>
+
+        <button
+          id="toggleSharedSettingsBtn"
+          type="button"
+          class="px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 transition cursor-pointer shrink-0 self-start sm:self-auto"
+        >
+          ⚙️ 船期與放假日管理
+        </button>
+      </div>
+
+      <!-- 頂部分頁切換列 -->
+      <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-100/90 border border-slate-200/70" role="tablist">
+        <button
+          id="tabBtnSchedule"
+          type="button"
+          role="tab"
+          aria-selected="true"
+          aria-controls="panelSchedule"
+          class="tab-btn flex items-center justify-center gap-2 px-3 sm:px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer bg-white text-sky-700 shadow-xs"
+        >
+          <span>🚢 海運時效智慧計算</span>
+        </button>
+        <button
+          id="tabBtnScript"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          aria-controls="panelScript"
+          class="tab-btn flex items-center justify-center gap-2 px-3 sm:px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer text-slate-600 hover:text-slate-900"
+        >
+          <span>📅 月結關話術生成器</span>
+        </button>
+      </div>
+
+      <!-- 全域狀態與錯誤提示列 -->
+      <div id="globalBanner" class="hidden px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium border"></div>
+    </header>
+
+    <!-- 共用可摺疊面板：二〇二七年每月結關船期、官方船期對照與台灣放假日管理 -->
+    <section id="sharedSettingsPanel" class="hidden surface-card p-4 sm:p-6 space-y-6">
+      <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
+        <div class="space-y-1">
+          <h2 class="text-base sm:text-lg font-bold text-slate-800">
+            🛠️ 二〇二七年每月結關船期、官方船期與放假日管理
+          </h2>
+          <p class="text-xs text-slate-500">
+            變更會自動儲存於本機瀏覽器，兩個分頁即時共用。
+          </p>
+        </div>
+        <button
+          id="resetAllDefaultsBtn"
+          type="button"
+          class="px-3 py-1.5 text-xs font-semibold rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 transition cursor-pointer shrink-0"
+        >
+          ↺ 還原二〇二七年預設資料
+        </button>
+      </div>
+
+      <!-- 區塊 0：二〇二七年各月結關船期資料庫管理 -->
+      <div class="space-y-3">
+        <h3 class="text-sm font-bold text-slate-700">
+          🗓️ 各月結關船期清單（一月至十二月）
+        </h3>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-slate-50 p-3 rounded-xl border border-slate-200/70">
+          <div>
+            <label for="editMonthSelect" class="block text-xs font-medium text-slate-600 mb-1">選擇月份</label>
+            <select
+              id="editMonthSelect"
+              class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+            >
+              <option value="1">一月</option>
+              <option value="2">二月</option>
+              <option value="3">三月</option>
+              <option value="4">四月</option>
+              <option value="5">五月</option>
+              <option value="6">六月</option>
+              <option value="7">七月</option>
+              <option value="8">八月</option>
+              <option value="9">九月</option>
+              <option value="10">十月</option>
+              <option value="11">十一月</option>
+              <option value="12" selected>十二月</option>
+            </select>
+          </div>
+          <div>
+            <label for="newMonthlyCutoffInput" class="block text-xs text-slate-600 mb-1">新增結關日期（年/月/日 或 月/日）</label>
+            <input
+              id="newMonthlyCutoffInput"
+              type="text"
+              placeholder="例如 2027/12/30 或 12/30"
+              class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500"
+            />
+          </div>
+          <div class="flex items-end">
+            <button
+              id="addMonthlyCutoffBtn"
+              type="button"
+              class="w-full px-3.5 py-2 text-sm font-semibold rounded-lg bg-sky-600 hover:bg-sky-700 text-white transition cursor-pointer"
+            >
+              + 加入該月結關日
+            </button>
+          </div>
+        </div>
+
+        <div id="monthlyScheduleEditorList" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 pt-1"></div>
+      </div>
+
+      <!-- 區塊 1：官方船期對照表管理 -->
+      <div class="space-y-3 pt-4 border-t border-slate-100">
+        <h3 class="text-sm font-bold text-slate-700">
+          🛳️ 官方船期對照表（結關日 → 開船日、到港日）
+        </h3>
+
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 bg-slate-50 p-3 rounded-xl border border-slate-200/70">
+          <div>
+            <label for="schedClosingInput" class="block text-xs font-medium text-slate-600 mb-1">結關日</label>
+            <input
+              id="schedClosingInput"
+              type="text"
+              placeholder="例如 2027/12/10 或 12/10"
+              class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500"
+            />
+          </div>
+          <div>
+            <label for="schedEtdInput" class="block text-xs font-medium text-slate-600 mb-1">預計開船日</label>
+            <input
+              id="schedEtdInput"
+              type="text"
+              placeholder="例如 2027/12/16 或 12/16"
+              class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500"
+            />
+          </div>
+          <div>
+            <label for="schedEtaInput" class="block text-xs font-medium text-slate-600 mb-1">預計到港日</label>
+            <input
+              id="schedEtaInput"
+              type="text"
+              placeholder="例如 2027/12/23 或 12/23"
+              class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500"
+            />
+          </div>
+          <div class="flex items-end">
+            <button
+              id="addScheduleBtn"
+              type="button"
+              class="w-full px-3.5 py-2 text-sm font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition cursor-pointer"
+            >
+              + 新增或更新
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+              <tr>
+                <th class="py-2 px-3 font-semibold">結關日</th>
+                <th class="py-2 px-3 font-semibold">預計開船日</th>
+                <th class="py-2 px-3 font-semibold">預計到港日</th>
+                <th class="py-2 px-3 font-semibold">來源說明</th>
+                <th class="py-2 px-3 font-semibold text-right">操作</th>
+              </tr>
+            </thead>
+            <tbody id="scheduleTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 區塊 2：放假日清單管理 -->
+      <div class="space-y-3 pt-4 border-t border-slate-100">
+        <h3 class="text-sm font-bold text-slate-700">
+          📅 放假日清單（文件與貨物截止日遇週末或放假日會自動往前推算）
+        </h3>
+
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input
+            id="holidayInput"
+            type="text"
+            placeholder="輸入放假日日期，例如 2027/05/01 或 05/01"
+            class="flex-1 px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500"
+          />
+          <button
+            id="addHolidayBtn"
+            type="button"
+            class="px-4 py-2 text-sm font-semibold rounded-lg bg-amber-500 hover:bg-amber-600 text-white transition cursor-pointer shrink-0"
+          >
+            + 新增放假日
+          </button>
+        </div>
+
+        <div id="holidayChipsContainer" class="flex flex-wrap gap-2 min-h-[44px] p-3 bg-slate-50 rounded-xl border border-slate-200/80"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- 分頁一：🚢 海運時效智慧計算                                              -->
+    <!-- ===================================================================== -->
+    <section id="panelSchedule" role="tabpanel" aria-labelledby="tabBtnSchedule" class="space-y-5">
+      <div class="surface-card p-4 sm:p-6 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start">
+          <div class="sm:col-span-4">
+            <label for="calcMonthSelect" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+              一、選擇月份
+            </label>
+            <select
+              id="calcMonthSelect"
+              class="w-full px-3.5 py-2.5 text-sm font-medium border border-slate-300 rounded-xl bg-slate-50/60 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+            >
+              <option value="1">1月</option>
+              <option value="2">2月</option>
+              <option value="3">3月</option>
+              <option value="4">4月</option>
+              <option value="5">5月</option>
+              <option value="6">6月</option>
+              <option value="7">7月</option>
+              <option value="8">8月</option>
+              <option value="9">9月</option>
+              <option value="10">10月</option>
+              <option value="11">11月</option>
+              <option value="12" selected>12月</option>
+            </select>
+          </div>
+
+          <div class="sm:col-span-8">
+            <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+              二、點選該月結關船期
+            </label>
+            <div id="monthClosingSelectorChips" class="flex flex-wrap items-center gap-2 min-h-[42px] px-3 py-1.5 rounded-xl bg-slate-50/80 border border-slate-200/70"></div>
+          </div>
+        </div>
+
+        <div class="pt-3 border-t border-slate-100 space-y-1.5">
+          <label for="closingDateInput" class="block text-xs font-bold uppercase tracking-wider text-slate-500">
+            三、結關日期清單（可手動調整或用逗號分隔多筆）
+          </label>
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+            <input
+              id="closingDateInput"
+              type="text"
+              value="2027/12/10,2027/12/23"
+              placeholder="例如 2027/12/10,2027/12/23 或 12/24"
+              class="flex-1 px-3.5 py-2.5 text-sm sm:text-base border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500"
+            />
+            <button
+              id="calcScheduleBtn"
+              type="button"
+              class="px-5 py-2.5 text-sm sm:text-base font-semibold rounded-xl bg-sky-600 hover:bg-sky-700 active:bg-sky-800 text-white shadow-xs transition cursor-pointer shrink-0"
+            >
+              立即計算
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 多筆船期時效卡片區 -->
+      <div id="scheduleCardContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+
+      <!-- 直接可貼給客人話術區（位於計算結果下方） -->
+      <div class="surface-card p-4 sm:p-6 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-800">
+              💬 可直接貼給客人話術
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+              已依所選月份與計算出的截止日自動整理，可直接複製傳送。
+            </p>
+          </div>
+          <button
+            id="copyCustomerReplyBtn"
+            type="button"
+            class="px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white shadow-xs transition cursor-pointer flex items-center gap-1.5"
+          >
+            <span id="copyCustomerReplyIcon">📋</span>
+            <span id="copyCustomerReplyLabel">一鍵複製客人話術</span>
+          </button>
+        </div>
+
+        <textarea
+          id="customerReplyTextarea"
+          rows="9"
+          class="script-textarea w-full min-h-[195px] p-3.5 sm:p-4 text-sm sm:text-base text-slate-800 bg-slate-50/90 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+        ></textarea>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- 分頁二：📅 月結關話術生成器（維持發信版本）                               -->
+    <!-- ===================================================================== -->
+    <section id="panelScript" role="tabpanel" aria-labelledby="tabBtnScript" class="hidden space-y-5">
+      <div class="surface-card p-4 sm:p-6 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start">
+          <div class="sm:col-span-4">
+            <label for="scriptMonthSelect" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+              一、選擇月份
+            </label>
+            <select
+              id="scriptMonthSelect"
+              class="w-full px-3.5 py-2.5 text-sm font-medium border border-slate-300 rounded-xl bg-slate-50/60 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            >
+              <option value="1">1月</option>
+              <option value="2">2月</option>
+              <option value="3">3月</option>
+              <option value="4">4月</option>
+              <option value="5">5月</option>
+              <option value="6">6月</option>
+              <option value="7">7月</option>
+              <option value="8">8月</option>
+              <option value="9">9月</option>
+              <option value="10">10月</option>
+              <option value="11">11月</option>
+              <option value="12" selected>12月</option>
+            </select>
+          </div>
+
+          <div class="sm:col-span-8">
+            <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+              二、點選該月結關船期
+            </label>
+            <div id="scriptMonthClosingChips" class="flex flex-wrap items-center gap-2 min-h-[42px] px-3 py-1.5 rounded-xl bg-slate-50/80 border border-slate-200/70"></div>
+          </div>
+        </div>
+
+        <div class="pt-3 border-t border-slate-100 space-y-1.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label for="cutoffListInput" class="text-xs font-bold uppercase tracking-wider text-slate-500">
+              三、當月結關清單（以逗號分隔）
+            </label>
+            <button
+              id="loadSelectedMonthEmailBtn"
+              type="button"
+              class="text-xs font-semibold text-indigo-600 hover:text-indigo-800 cursor-pointer"
+            >
+              ↺ 帶入所選月份船期
+            </button>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-2.5">
+            <input
+              id="cutoffListInput"
+              type="text"
+              value="2027/12/10,2027/12/23"
+              placeholder="例如：2027/12/10,2027/12/23"
+              class="flex-1 px-3.5 py-2.5 text-sm sm:text-base border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+            />
+            <button
+              id="generateScriptBtn"
+              type="button"
+              class="px-5 py-2.5 text-sm sm:text-base font-semibold rounded-xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white shadow-xs transition cursor-pointer shrink-0"
+            >
+              重新生成話術
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 發信話術輸出卡片 -->
+      <div class="surface-card p-4 sm:p-6 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-800">
+              📋 發信話術生成結果
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+              點擊文字框或按右側按鈕即可一鍵複製完整信件內容。
+            </p>
+          </div>
+          <button
+            id="copyScriptBtn"
+            type="button"
+            class="px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white shadow-xs transition cursor-pointer flex items-center gap-1.5"
+          >
+            <span id="copyScriptIcon">📄</span>
+            <span id="copyScriptLabel">一鍵複製話術</span>
+          </button>
+        </div>
+
+        <textarea
+          id="scriptTextarea"
+          rows="20"
+          class="script-textarea w-full min-h-[380px] p-3.5 sm:p-4 text-xs sm:text-sm text-slate-800 bg-slate-50/90 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+        ></textarea>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. 常數與二〇二七年預設資料（結關船期 + 政府行政機關辦公日曆表放假日）
+    // =========================================================================
+    const STORAGE_KEYS = {
+      MONTHLY_CLOSINGS: 'toolbox_2027_monthly_closings_v3',
+      HOLIDAYS: 'toolbox_2027_taiwan_holidays_v3',
+      SCHEDULE: 'toolbox_2027_official_schedule_v3',
+      ACTIVE_TAB: 'toolbox_2027_active_tab_v3',
+      CALC_MONTH: 'toolbox_2027_calc_month_v3',
+      CLOSING_LIST: 'toolbox_2027_closing_list_v3',
+      EMAIL_CUTOFF_LIST: 'toolbox_2027_email_cutoff_list_v3'
+    };
+
+    const MONTH_NAMES_ZH = [
+      '', '一月', '二月', '三月', '四月', '五月', '六月',
+      '七月', '八月', '九月', '十月', '十一月', '十二月'
+    ];
+
+    const WEEKDAY_ZH = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
+
+    // 二〇二七年各月結關船期資料庫
+    const DEFAULT_MONTHLY_CLOSINGS = {
+      1: ['2027/01/08', '2027/01/22'],
+      2: ['2027/02/26'],
+      3: ['2027/03/12', '2027/03/26'],
+      4: ['2027/04/16', '2027/04/29'],
+      5: ['2027/05/14', '2027/05/28'],
+      6: ['2027/06/11', '2027/06/25'],
+      7: ['2027/07/09', '2027/07/23'],
+      8: ['2027/08/13', '2027/08/27'],
+      9: ['2027/09/10', '2027/09/24'],
+      10: ['2027/10/08', '2027/10/22'],
+      11: ['2027/11/12', '2027/11/26'],
+      12: ['2027/12/10', '2027/12/23']
+    };
+
+    // 中華民國一百一十六年（西元二〇二七年）政府行政機關辦公日曆表放假日清單
+    const DEFAULT_TAIWAN_HOLIDAYS = [
+      '2027/01/01', '2027/01/02', '2027/01/03',
+      '2027/02/05', '2027/02/06', '2027/02/07', '2027/02/08', '2027/02/09',
+      '2027/02/10', '2027/02/11', '2027/02/12', '2027/02/13', '2027/02/14',
+      '2027/02/27', '2027/02/28',
+      '2027/03/01',
+      '2027/04/02', '2027/04/03', '2027/04/04', '2027/04/05',
+      '2027/05/01', '2027/05/02', '2027/05/03',
+      '2027/06/09', '2027/06/10', '2027/06/11',
+      '2027/08/08',
+      '2027/09/15', '2027/09/16', '2027/09/17',
+      '2027/09/28',
+      '2027/10/09', '2027/10/10', '2027/10/11',
+      '2027/10/25',
+      '2027/12/25', '2027/12/26'
+    ];
+
+    // 二〇二七年官方船期對照表範例（結關日 -> [預計開船日, 預計到港日]）
+    const DEFAULT_OFFICIAL_SCHEDULE = {
+      '2027/01/08': ['2027/01/14', '2027/01/21'],
+      '2027/01/22': ['2027/01/28', '2027/02/04'],
+      '2027/02/26': ['2027/03/04', '2027/03/11'],
+      '2027/04/16': ['2027/04/21', '2027/04/28'],
+      '2027/12/10': ['2027/12/16', '2027/12/23'],
+      '2027/12/23': ['2027/12/29', '2028/01/05']
+    };
+
+    let monthlyClosingsMap = {};
+    let TAIWAN_HOLIDAYS = [];
+    let OFFICIAL_SCHEDULE = {};
+    let bannerTimer = null;
+
+    // =========================================================================
+    // 2. 日期解析、格式化與避開假期/週末函式
+    // =========================================================================
+    function parseDateDefault2027(rawStr, defaultYear = '2027') {
+      if (typeof rawStr !== 'string') return null;
+      const cleaned = rawStr.trim().replace(/-/g, '/');
+      if (!cleaned) return null;
+
+      const parts = cleaned.split('/').map(p => p.trim());
+      let yearStr, monthStr, dayStr;
+
+      if (parts.length === 2) {
+        yearStr = defaultYear;
+        monthStr = parts[0];
+        dayStr = parts[1];
+      } else if (parts.length === 3) {
+        yearStr = parts[0].length < 4 ? defaultYear : parts[0];
+        monthStr = parts[1];
+        dayStr = parts[2];
+      } else {
+        return null;
+      }
+
+      if (!/^\d{4}$/.test(yearStr) || !/^\d{1,2}$/.test(monthStr) || !/^\d{1,2}$/.test(dayStr)) {
+        return null;
+      }
+
+      const y = parseInt(yearStr, 10);
+      const m = parseInt(monthStr, 10);
+      const d = parseInt(dayStr, 10);
+
+      if (m < 1 || m > 12 || d < 1 || d > 31) return null;
+
+      const dt = new Date(y, m - 1, d);
+      if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) {
+        return null;
+      }
+      return dt;
+    }
+
+    function formatYMD(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}/${m}/${d}`;
+    }
+
+    function formatPaddedMD(dateObj) {
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${m}/${d}`;
+    }
+
+    // 話術專用無前導零月/日格式（例如 12/23、12/17、12/21、1/8）
+    function formatSlashMD(dateObj) {
+      const m = dateObj.getMonth() + 1;
+      const d = dateObj.getDate();
+      return `${m}/${d}`;
+    }
+
+    function addDays(dateObj, days) {
+      const copy = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+      copy.setDate(copy.getDate() + days);
+      return copy;
+    }
+
+    /**
+     * 避開放假日與週末：只要在 TAIWAN_HOLIDAYS 清單內，或是週六(6)、週日(0)，就往前推一天。
+     */
+    function avoidHolidaysAndWeekends(dateObj) {
+      let cur = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+      let guard = 0;
+      while ((TAIWAN_HOLIDAYS.includes(formatYMD(cur)) || cur.getDay() === 0 || cur.getDay() === 6) && guard < 365) {
+        cur = addDays(cur, -1);
+        guard++;
+      }
+      return cur;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // =========================================================================
+    // 3. localStorage 持久化與提示訊息
+    // =========================================================================
+    function cloneMonthlyClosings() {
+      const copy = {};
+      for (let m = 1; m <= 12; m++) {
+        copy[m] = [...(DEFAULT_MONTHLY_CLOSINGS[m] || [])];
+      }
+      return copy;
+    }
+
+    function cloneOfficialSchedule() {
+      const copy = {};
+      Object.keys(DEFAULT_OFFICIAL_SCHEDULE).forEach(k => {
+        copy[k] = [...DEFAULT_OFFICIAL_SCHEDULE[k]];
+      });
+      return copy;
+    }
+
+    function loadPersistedData() {
+      try {
+        const rawMonthly = localStorage.getItem(STORAGE_KEYS.MONTHLY_CLOSINGS);
+        if (rawMonthly) {
+          const parsed = JSON.parse(rawMonthly);
+          monthlyClosingsMap = cloneMonthlyClosings();
+          for (let m = 1; m <= 12; m++) {
+            if (Array.isArray(parsed[m])) {
+              monthlyClosingsMap[m] = Array.from(new Set(parsed[m])).sort();
+            }
+          }
+        } else {
+          monthlyClosingsMap = cloneMonthlyClosings();
+        }
+      } catch (err) {
+        monthlyClosingsMap = cloneMonthlyClosings();
+      }
+
+      try {
+        const rawHolidays = localStorage.getItem(STORAGE_KEYS.HOLIDAYS);
+        if (rawHolidays) {
+          const parsed = JSON.parse(rawHolidays);
+          TAIWAN_HOLIDAYS = Array.isArray(parsed)
+            ? Array.from(new Set(parsed)).sort()
+            : [...DEFAULT_TAIWAN_HOLIDAYS].sort();
+        } else {
+          TAIWAN_HOLIDAYS = [...DEFAULT_TAIWAN_HOLIDAYS].sort();
+        }
+      } catch (err) {
+        TAIWAN_HOLIDAYS = [...DEFAULT_TAIWAN_HOLIDAYS].sort();
+      }
+
+      try {
+        const rawSched = localStorage.getItem(STORAGE_KEYS.SCHEDULE);
+        if (rawSched) {
+          const parsed = JSON.parse(rawSched);
+          OFFICIAL_SCHEDULE = {};
+          if (parsed && typeof parsed === 'object') {
+            Object.keys(parsed).forEach(k => {
+              if (Array.isArray(parsed[k]) && parsed[k].length >= 2) {
+                OFFICIAL_SCHEDULE[k] = [String(parsed[k][0]), String(parsed[k][1])];
+              }
+            });
+          }
+        } else {
+          OFFICIAL_SCHEDULE = cloneOfficialSchedule();
+        }
+      } catch (err) {
+        OFFICIAL_SCHEDULE = cloneOfficialSchedule();
+      }
+
+      try {
+        const savedMonth = localStorage.getItem(STORAGE_KEYS.CALC_MONTH);
+        if (savedMonth && parseInt(savedMonth, 10) >= 1 && parseInt(savedMonth, 10) <= 12) {
+          document.getElementById('calcMonthSelect').value = savedMonth;
+          document.getElementById('scriptMonthSelect').value = savedMonth;
+          document.getElementById('editMonthSelect').value = savedMonth;
+        }
+
+        const savedClosingList = localStorage.getItem(STORAGE_KEYS.CLOSING_LIST);
+        if (savedClosingList) {
+          document.getElementById('closingDateInput').value = savedClosingList;
+        } else {
+          const m = parseInt(document.getElementById('calcMonthSelect').value, 10) || 12;
+          document.getElementById('closingDateInput').value = (monthlyClosingsMap[m] || []).join(',');
+        }
+
+        const savedEmailList = localStorage.getItem(STORAGE_KEYS.EMAIL_CUTOFF_LIST);
+        if (savedEmailList) {
+          document.getElementById('cutoffListInput').value = savedEmailList;
+        } else {
+          const m = parseInt(document.getElementById('calcMonthSelect').value, 10) || 12;
+          document.getElementById('cutoffListInput').value = (monthlyClosingsMap[m] || []).join(',');
+        }
+      } catch (err) {
+        // 忽略儲存讀取失敗
+      }
+    }
+
+    function saveMonthlyClosings() {
+      try {
+        localStorage.setItem(STORAGE_KEYS.MONTHLY_CLOSINGS, JSON.stringify(monthlyClosingsMap));
+      } catch (err) {
+        showGlobalBanner('無法儲存每月結關船期至本機儲存空間，但本次操作仍會生效。', 'warn');
+      }
+    }
+
+    function saveHolidays() {
+      TAIWAN_HOLIDAYS = Array.from(new Set(TAIWAN_HOLIDAYS)).sort();
+      try {
+        localStorage.setItem(STORAGE_KEYS.HOLIDAYS, JSON.stringify(TAIWAN_HOLIDAYS));
+      } catch (err) {
+        showGlobalBanner('無法儲存放假日至本機儲存空間，但本次操作仍會生效。', 'warn');
+      }
+    }
+
+    function saveSchedule() {
+      try {
+        localStorage.setItem(STORAGE_KEYS.SCHEDULE, JSON.stringify(OFFICIAL_SCHEDULE));
+      } catch (err) {
+        showGlobalBanner('無法儲存官方船期至本機儲存空間，但本次操作仍會生效。', 'warn');
+      }
+    }
+
+    function showGlobalBanner(message, type = 'info') {
+      const banner = document.getElementById('globalBanner');
+      banner.classList.remove(
+        'hidden',
+        'bg-rose-50', 'text-rose-700', 'border-rose-200',
+        'bg-emerald-50', 'text-emerald-700', 'border-emerald-200',
+        'bg-amber-50', 'text-amber-800', 'border-amber-200',
+        'bg-sky-50', 'text-sky-700', 'border-sky-200'
+      );
+
+      if (type === 'error') {
+        banner.classList.add('bg-rose-50', 'text-rose-700', 'border-rose-200');
+      } else if (type === 'success') {
+        banner.classList.add('bg-emerald-50', 'text-emerald-700', 'border-emerald-200');
+      } else if (type === 'warn') {
+        banner.classList.add('bg-amber-50', 'text-amber-800', 'border-amber-200');
+      } else {
+        banner.classList.add('bg-sky-50', 'text-sky-700', 'border-sky-200');
+      }
+
+      banner.textContent = message;
+
+      if (bannerTimer) clearTimeout(bannerTimer);
+      if (type === 'success' || type === 'info') {
+        bannerTimer = setTimeout(() => {
+          banner.classList.add('hidden');
+        }, 3200);
+      }
+    }
+
+    function hideGlobalBanner() {
+      const banner = document.getElementById('globalBanner');
+      banner.classList.add('hidden');
+      banner.textContent = '';
+    }
+
+    // =========================================================================
+    // 4. 分頁切換邏輯
+    // =========================================================================
+    function switchTab(tabName) {
+      const btnSchedule = document.getElementById('tabBtnSchedule');
+      const btnScript = document.getElementById('tabBtnScript');
+      const panelSchedule = document.getElementById('panelSchedule');
+      const panelScript = document.getElementById('panelScript');
+
+      const isSchedule = tabName === 'schedule';
+      btnSchedule.setAttribute('aria-selected', String(isSchedule));
+      btnScript.setAttribute('aria-selected', String(!isSchedule));
+
+      if (isSchedule) {
+        btnSchedule.className = 'tab-btn flex items-center justify-center gap-2 px-3 sm:px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer bg-white text-sky-700 shadow-xs';
+        btnScript.className = 'tab-btn flex items-center justify-center gap-2 px-3 sm:px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer text-slate-600 hover:text-slate-900';
+        panelSchedule.classList.remove('hidden');
+        panelScript.classList.add('hidden');
+      } else {
+        btnScript.className = 'tab-btn flex items-center justify-center gap-2 px-3 sm:px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer bg-white text-indigo-700 shadow-xs';
+        btnSchedule.className = 'tab-btn flex items-center justify-center gap-2 px-3 sm:px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer text-slate-600 hover:text-slate-900';
+        panelScript.classList.remove('hidden');
+        panelSchedule.classList.add('hidden');
+      }
+
+      try {
+        localStorage.setItem(STORAGE_KEYS.ACTIVE_TAB, tabName);
+      } catch (err) {
+        // 忽略
+      }
+    }
+
+    // =========================================================================
+    // 5. 分頁一：🚢 海運時效智慧計算（支援同月多船期 + 下方可貼客人話術）
+    // =========================================================================
+    function parseClosingListFromInput(rawInput) {
+      const tokens = rawInput
+        .split(',')
+        .map(s => s.trim())
+        .filter(s => s.length > 0);
+
+      if (tokens.length === 0) {
+        return { error: '❌ 請輸入至少一個結關日期（例如 2027/12/10,2027/12/23）。', dates: [] };
+      }
+
+      const dates = [];
+      for (const tok of tokens) {
+        const dt = parseDateDefault2027(tok, '2027');
+        if (!dt) {
+          return { error: `❌ 日期格式錯誤：「${tok}」，請輸入年/月/日或月/日（以逗號分隔）。`, dates: [] };
+        }
+        dates.push(dt);
+      }
+      return { error: null, dates };
+    }
+
+    function renderMonthClosingSelectorChips(activeDates) {
+      const container = document.getElementById('monthClosingSelectorChips');
+      const monthNum = parseInt(document.getElementById('calcMonthSelect').value, 10) || 12;
+      const monthDates = monthlyClosingsMap[monthNum] || [];
+
+      const activeSet = new Set(activeDates.map(d => formatYMD(d)));
+
+      if (monthDates.length === 0) {
+        container.innerHTML = `<span class="text-xs text-slate-400">${monthNum}月尚無預設結關日，可於下方手動輸入或至設定新增。</span>`;
+        return;
+      }
+
+      const chipsHtml = monthDates.map(dStr => {
+        const dt = parseDateDefault2027(dStr, '2027');
+        const shortLabel = dt ? formatSlashMD(dt) : dStr;
+        const isChecked = activeSet.has(dStr);
+        return `
+          <button
+            type="button"
+            data-chip-date="${escapeHtml(dStr)}"
+            class="month-chip-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold border transition cursor-pointer ${
+              isChecked
+                ? 'bg-sky-600 text-white border-sky-600 shadow-2xs'
+                : 'bg-slate-50 text-slate-700 border-slate-300 hover:bg-sky-50 hover:border-sky-300'
+            }"
+          >
+            ${isChecked ? '✓ ' : '+ '}${escapeHtml(shortLabel)}結關
+          </button>
+        `;
+      }).join('');
+
+      const selectAllBtnHtml = monthDates.length > 1
+        ? `<button
+            type="button"
+            id="selectAllMonthChipsBtn"
+            class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition cursor-pointer"
+          >
+            全選${monthNum}月船期
+          </button>`
+        : '';
+
+      container.innerHTML = chipsHtml + selectAllBtnHtml;
+
+      document.querySelectorAll('.month-chip-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const targetDate = btn.getAttribute('data-chip-date');
+          const listInput = document.getElementById('closingDateInput');
+          const parsed = parseClosingListFromInput(listInput.value);
+          const currentList = parsed.error ? [] : parsed.dates.map(d => formatYMD(d));
+
+          if (currentList.includes(targetDate)) {
+            const next = currentList.filter(x => x !== targetDate);
+            listInput.value = next.length > 0 ? next.join(',') : targetDate;
+          } else {
+            currentList.push(targetDate);
+            currentList.sort();
+            listInput.value = currentList.join(',');
+          }
+          calculateAndRenderTab1();
+        });
+      });
+
+      const allBtn = document.getElementById('selectAllMonthChipsBtn');
+      if (allBtn) {
+        allBtn.addEventListener('click', () => {
+          document.getElementById('closingDateInput').value = monthDates.join(',');
+          calculateAndRenderTab1();
+        });
+      }
+    }
+
+    function computeSingleClosing(baseDate) {
+      // A. 前置準備（避開放假日與週末）
+      const fRaw = addDays(baseDate, -4);
+      const fDate = avoidHolidaysAndWeekends(fRaw);
+      const fAdjusted = formatYMD(fDate) !== formatYMD(fRaw);
+
+      const cRaw = addDays(baseDate, -2);
+      const cDate = avoidHolidaysAndWeekends(cRaw);
+      const cAdjusted = formatYMD(cDate) !== formatYMD(cRaw);
+
+      // B. 運輸路徑（查 OFFICIAL_SCHEDULE 或預設推算）
+      const key = formatYMD(baseDate);
+      let etd, eta, sourceLabel;
+
+      if (Object.prototype.hasOwnProperty.call(OFFICIAL_SCHEDULE, key)) {
+        const pair = OFFICIAL_SCHEDULE[key];
+        const parsedEtd = parseDateDefault2027(pair[0], '2027');
+        const parsedEta = parseDateDefault2027(pair[1], '2027');
+        if (parsedEtd && parsedEta) {
+          etd = parsedEtd;
+          eta = parsedEta;
+          sourceLabel = '官方船期對照表';
+        } else {
+          etd = addDays(baseDate, 5);
+          eta = addDays(etd, 7);
+          sourceLabel = '預設推算';
+        }
+      } else {
+        etd = addDays(baseDate, 5);
+        eta = addDays(etd, 7);
+        sourceLabel = '預設推算';
+      }
+
+      // C. 清關與最終派送
+      const clearDate = addDays(eta, 5);
+      const deliveryDate = addDays(clearDate, 3);
+
+      return {
+        baseDate,
+        fDate,
+        fAdjusted,
+        cDate,
+        cAdjusted,
+        etd,
+        eta,
+        clearDate,
+        deliveryDate,
+        sourceLabel
+      };
+    }
+
+    function calculateAndRenderTab1() {
+      const listInput = document.getElementById('closingDateInput');
+      const cardContainer = document.getElementById('scheduleCardContainer');
+      const replyTextarea = document.getElementById('customerReplyTextarea');
+
+      try {
+        localStorage.setItem(STORAGE_KEYS.CLOSING_LIST, listInput.value);
+      } catch (err) {
+        // 忽略
+      }
+
+      const parsed = parseClosingListFromInput(listInput.value);
+      if (parsed.error) {
+        cardContainer.innerHTML = '';
+        replyTextarea.value = '';
+        renderMonthClosingSelectorChips([]);
+        showGlobalBanner(parsed.error, 'error');
+        return;
+      }
+
+      hideGlobalBanner();
+      renderMonthClosingSelectorChips(parsed.dates);
+
+      const results = parsed.dates.map(dt => computeSingleClosing(dt));
+
+      // 依筆數調整卡片排版（1 筆置中寬版，2 筆以上雙欄排列）
+      if (results.length === 1) {
+        cardContainer.className = 'max-w-xl mx-auto w-full grid grid-cols-1 gap-4';
+      } else {
+        cardContainer.className = 'grid grid-cols-1 md:grid-cols-2 gap-4';
+      }
+
+      cardContainer.innerHTML = results.map(r => {
+        const fTag = r.fAdjusted ? ` <small class="text-rose-600 font-medium">[遇假日提前]</small>` : '';
+        const cTag = r.cAdjusted ? ` <small class="text-rose-600 font-medium">[遇假日提前]</small>` : '';
+
+        return `
+          <div class="shipping-card">
+            <div class="shipping-title">
+              <span>🚢 船期時效</span>
+              <span class="text-xs font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">${escapeHtml(r.sourceLabel)}</span>
+            </div>
+
+            <p class="text-base mb-3.5">
+              <b>基準結關日：</b>
+              <span class="text-rose-600 font-bold text-lg">
+                ${formatYMD(r.baseDate)}（${WEEKDAY_ZH[r.baseDate.getDay()]}）
+              </span>
+            </p>
+
+            <div class="section-deadline">
+              <h4 class="mt-0 mb-1.5 font-bold text-slate-600 text-sm">📋 前置準備</h4>
+              <ul class="list-none pl-0 space-y-1 text-sm text-slate-800">
+                <li>
+                  📄 文件提供截止：<b>${formatPaddedMD(r.fDate)}（${WEEKDAY_ZH[r.fDate.getDay()]}）</b>${fTag}
+                </li>
+                <li>
+                  📦 貨物送達指定地點：<b>${formatPaddedMD(r.cDate)}（${WEEKDAY_ZH[r.cDate.getDay()]}）</b>${cTag}
+                </li>
+              </ul>
+            </div>
+
+            <div class="section-transit">
+              <h4 class="mt-0 mb-1.5 font-bold text-slate-600 text-sm">🛳️ 運輸路徑</h4>
+              <p class="my-0.5 text-sm text-slate-800">
+                🚢 預計開船：<b>${formatPaddedMD(r.etd)}（${WEEKDAY_ZH[r.etd.getDay()]}）</b>
+              </p>
+              <p class="my-0.5 text-sm text-slate-800">
+                ⚓ 預計到港：<b>${formatPaddedMD(r.eta)}（${WEEKDAY_ZH[r.eta.getDay()]}）</b>
+              </p>
+              <p class="my-0.5 text-xs text-slate-600">
+                🛃 預計清關完成：<b>${formatPaddedMD(r.clearDate)}（${WEEKDAY_ZH[r.clearDate.getDay()]}）</b>
+              </p>
+            </div>
+
+            <div class="section-delivery">
+              <h4 class="mt-0 mb-1.5 font-bold text-slate-600 text-sm">🚚 最終派送</h4>
+              <p class="text-base text-emerald-700 font-bold my-0.5">
+                <b>預計派達：${formatYMD(r.deliveryDate)}（${WEEKDAY_ZH[r.deliveryDate.getDay()]}）</b>
+              </p>
+              <p class="text-xs text-slate-600 mt-1">
+                💡 建議報週：<b>${formatPaddedMD(r.deliveryDate)}</b> 那一週
+              </p>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // 生成「可直接貼給客人話術」（純中文，不加英文字，開頭加上所選月份問候語）
+      const selectedMonthNum = parseInt(document.getElementById('calcMonthSelect').value, 10)
+        || (results.length > 0 ? results[0].baseDate.getMonth() + 1 : 1);
+
+      const replyLines = [
+        `您好，以下是${selectedMonthNum}月份結關的船期，供您參考~`,
+        ''
+      ];
+      results.forEach((r, idx) => {
+        replyLines.push(`${formatSlashMD(r.baseDate)}結關`);
+        replyLines.push(`- 文件需在${formatSlashMD(r.fDate)}前提供給`);
+        replyLines.push(`- 貨物需在${formatSlashMD(r.cDate)}前備送達`);
+        if (idx < results.length - 1) {
+          replyLines.push('');
+        }
+      });
+      replyLines.push('');
+      replyLines.push('⚠️ 提醒：如當日船班提前滿位，將以提供完整資料之廠商為優先。若有加開船班，會再另行通知~ 謝謝');
+
+      replyTextarea.value = replyLines.join('\n');
+    }
+
+    function handleCalcMonthSelectChange() {
+      const m = parseInt(document.getElementById('calcMonthSelect').value, 10) || 12;
+      document.getElementById('editMonthSelect').value = String(m);
+      try {
+        localStorage.setItem(STORAGE_KEYS.CALC_MONTH, String(m));
+      } catch (err) {
+        // 忽略
+      }
+
+      const monthDates = monthlyClosingsMap[m] || [];
+      if (monthDates.length > 0) {
+        document.getElementById('closingDateInput').value = monthDates.join(',');
+      }
+      renderMonthlyScheduleEditor();
+      calculateAndRenderTab1();
+    }
+
+    // =========================================================================
+    // 6. 分頁二：📅 月結關話術生成器（維持先前發信版本）
+    // =========================================================================
+    function renderScriptMonthClosingChips(activeDates) {
+      const container = document.getElementById('scriptMonthClosingChips');
+      const monthNum = parseInt(document.getElementById('scriptMonthSelect').value, 10) || 12;
+      const monthDates = monthlyClosingsMap[monthNum] || [];
+      const activeSet = new Set(activeDates.map(d => formatYMD(d)));
+
+      if (monthDates.length === 0) {
+        container.innerHTML = `<span class="text-xs text-slate-400">${monthNum}月尚無預設結關日，可於下方手動輸入或至設定新增。</span>`;
+        return;
+      }
+
+      const chipsHtml = monthDates.map(dStr => {
+        const dt = parseDateDefault2027(dStr, '2027');
+        const shortLabel = dt ? formatSlashMD(dt) : dStr;
+        const isChecked = activeSet.has(dStr);
+        return `
+          <button
+            type="button"
+            data-script-chip-date="${escapeHtml(dStr)}"
+            class="script-month-chip-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold border transition cursor-pointer ${
+              isChecked
+                ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs'
+                : 'bg-slate-50 text-slate-700 border-slate-300 hover:bg-indigo-50 hover:border-indigo-300'
+            }"
+          >
+            ${isChecked ? '✓ ' : '+ '}${escapeHtml(shortLabel)}結關
+          </button>
+        `;
+      }).join('');
+
+      const selectAllBtnHtml = monthDates.length > 1
+        ? `<button
+            type="button"
+            id="selectAllScriptMonthChipsBtn"
+            class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition cursor-pointer"
+          >
+            全選${monthNum}月船期
+          </button>`
+        : '';
+
+      container.innerHTML = chipsHtml + selectAllBtnHtml;
+
+      document.querySelectorAll('.script-month-chip-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const targetDate = btn.getAttribute('data-script-chip-date');
+          const listInput = document.getElementById('cutoffListInput');
+          const parsed = parseClosingListFromInput(listInput.value);
+          const currentList = parsed.error ? [] : parsed.dates.map(d => formatYMD(d));
+
+          if (currentList.includes(targetDate)) {
+            const next = currentList.filter(x => x !== targetDate);
+            listInput.value = next.length > 0 ? next.join(',') : targetDate;
+          } else {
+            currentList.push(targetDate);
+            currentList.sort();
+            listInput.value = currentList.join(',');
+          }
+          generateEmailScript();
+        });
+      });
+
+      const allBtn = document.getElementById('selectAllScriptMonthChipsBtn');
+      if (allBtn) {
+        allBtn.addEventListener('click', () => {
+          document.getElementById('cutoffListInput').value = monthDates.join(',');
+          generateEmailScript();
+        });
+      }
+    }
+
+    function handleScriptMonthSelectChange() {
+      const m = parseInt(document.getElementById('scriptMonthSelect').value, 10) || 12;
+      document.getElementById('editMonthSelect').value = String(m);
+      try {
+        localStorage.setItem(STORAGE_KEYS.CALC_MONTH, String(m));
+      } catch (err) {
+        // 忽略
+      }
+
+      const monthDates = monthlyClosingsMap[m] || [];
+      if (monthDates.length > 0) {
+        document.getElementById('cutoffListInput').value = monthDates.join(',');
+      }
+      renderMonthlyScheduleEditor();
+      generateEmailScript();
+    }
+
+    function generateEmailScript() {
+      const listInput = document.getElementById('cutoffListInput');
+      const outputEl = document.getElementById('scriptTextarea');
+      const rawList = listInput.value;
+
+      try {
+        localStorage.setItem(STORAGE_KEYS.EMAIL_CUTOFF_LIST, rawList);
+      } catch (err) {
+        // 忽略
+      }
+
+      const parsed = parseClosingListFromInput(rawList);
+      if (parsed.error) {
+        outputEl.value = '';
+        renderScriptMonthClosingChips([]);
+        showGlobalBanner(parsed.error, 'error');
+        return;
+      }
+
+      hideGlobalBanner();
+      renderScriptMonthClosingChips(parsed.dates);
+
+      const selectedMonth = parseInt(document.getElementById('scriptMonthSelect').value, 10)
+        || parsed.dates[0].getMonth() + 1;
+
+      let msg = `主旨：【好馬吉】${selectedMonth}月份海運船期及文件截止日提醒 🚢\n\n`;
+      msg += `您好：\n\n`;
+      msg += `以下為 ${selectedMonth} 月份預計的海運班次參考。\n`;
+      msg += `為確保貨件順利出口，請留意各班次之文件與截止時間：\n\n`;
+
+      parsed.dates.forEach((base, i) => {
+        const fDate = avoidHolidaysAndWeekends(addDays(base, -4));
+        const cDate = avoidHolidaysAndWeekends(addDays(base, -2));
+
+        msg += `📅 第 ${i + 1} 班船期\n`;
+        msg += `  ● 結關日期：${formatPaddedMD(base)}（${WEEKDAY_ZH[base.getDay()]}）\n`;
+        msg += `  ● 文件提供：${formatPaddedMD(fDate)}（${WEEKDAY_ZH[fDate.getDay()]}）前\n`;
+        msg += `  ● 貨物送達指定地點：${formatPaddedMD(cDate)}（${WEEKDAY_ZH[cDate.getDay()]}）前\n\n`;
+      });
+
+      msg += `⚠️ 提醒：如當日船班提前滿位，將以提供完整資料之廠商為優先。若有加開船班，會再另行通知~\n\n`;
+      msg += `如需安排出貨，歡迎隨時與我們聯繫，謝謝！\n`;
+      msg += `收件者：gmop@goodmaji.com\n`;
+      msg += `副本：smop@goodmaji.com\n\n`;
+      msg += `Have a good day.`;
+
+      outputEl.value = msg;
+    }
+
+    // =========================================================================
+    // 7. 設定面板渲染與 CRUD（每月結關船期、官方船期、放假日）
+    // =========================================================================
+    function renderMonthlyScheduleEditor() {
+      const editorContainer = document.getElementById('monthlyScheduleEditorList');
+      const currentEditMonth = parseInt(document.getElementById('editMonthSelect').value, 10) || 12;
+
+      let html = '';
+      for (let m = 1; m <= 12; m++) {
+        const list = monthlyClosingsMap[m] || [];
+        const isCurrent = m === currentEditMonth;
+        const chipsHtml = list.length > 0
+          ? list.map(dStr => {
+              const dt = parseDateDefault2027(dStr, '2027');
+              const shortLabel = dt ? formatSlashMD(dt) : dStr;
+              return `
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-sky-50 text-sky-800 border border-sky-200">
+                  <span>${escapeHtml(shortLabel)}</span>
+                  <button
+                    type="button"
+                    data-m-del="${m}"
+                    data-d-del="${escapeHtml(dStr)}"
+                    title="移除此結關日"
+                    class="del-month-date-btn text-sky-600 hover:text-rose-600 font-bold cursor-pointer leading-none"
+                  >
+                    ×
+                  </button>
+                </span>
+              `;
+            }).join('')
+          : `<span class="text-xs text-slate-400">尚無結關日</span>`;
+
+        html += `
+          <div class="p-2.5 rounded-lg border ${isCurrent ? 'border-sky-400 bg-sky-50/30' : 'border-slate-200 bg-slate-50/60'}">
+            <div class="text-xs font-bold text-slate-700 mb-1.5">${MONTH_NAMES_ZH[m]}</div>
+            <div class="flex flex-wrap gap-1.5">${chipsHtml}</div>
+          </div>
+        `;
+      }
+
+      editorContainer.innerHTML = html;
+
+      document.querySelectorAll('.del-month-date-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const mNum = parseInt(btn.getAttribute('data-m-del'), 10);
+          const dVal = btn.getAttribute('data-d-del');
+          monthlyClosingsMap[mNum] = (monthlyClosingsMap[mNum] || []).filter(x => x !== dVal);
+          saveMonthlyClosings();
+          renderMonthlyScheduleEditor();
+
+          const activeCalcMonth = parseInt(document.getElementById('calcMonthSelect').value, 10);
+          if (activeCalcMonth === mNum) {
+            calculateAndRenderTab1();
+          }
+          showGlobalBanner(`已從${MONTH_NAMES_ZH[mNum]}移除結關日 ${dVal}。`, 'success');
+        });
+      });
+    }
+
+    function handleAddMonthlyCutoff() {
+      const mNum = parseInt(document.getElementById('editMonthSelect').value, 10) || 12;
+      const inputEl = document.getElementById('newMonthlyCutoffInput');
+      const parsed = parseDateDefault2027(inputEl.value, '2027');
+
+      if (!parsed) {
+        showGlobalBanner('❌ 結關日期格式錯誤，請輸入年/月/日或月/日（例如 2027/12/30 或 12/30）。', 'error');
+        return;
+      }
+
+      const formatted = formatYMD(parsed);
+      const list = monthlyClosingsMap[mNum] || [];
+      if (!list.includes(formatted)) {
+        list.push(formatted);
+        list.sort();
+        monthlyClosingsMap[mNum] = list;
+        saveMonthlyClosings();
+        renderMonthlyScheduleEditor();
+
+        const activeCalcMonth = parseInt(document.getElementById('calcMonthSelect').value, 10);
+        if (activeCalcMonth === mNum) {
+          document.getElementById('closingDateInput').value = list.join(',');
+          calculateAndRenderTab1();
+        }
+        showGlobalBanner(`✅ 已於${MONTH_NAMES_ZH[mNum]}新增結關日 ${formatted}。`, 'success');
+      } else {
+        showGlobalBanner(`ℹ️ ${MONTH_NAMES_ZH[mNum]}已包含結關日 ${formatted}。`, 'info');
+      }
+
+      inputEl.value = '';
+    }
+
+    function renderScheduleTable() {
+      const tbody = document.getElementById('scheduleTableBody');
+      const keys = Object.keys(OFFICIAL_SCHEDULE).sort();
+
+      if (keys.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="5" class="py-4 px-3 text-center text-slate-400">
+              目前無官方船期資料；計算時將自動使用預設推算（開船日為結關日後五天，到港日為開船日後七天）。
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = keys.map(k => {
+        const pair = OFFICIAL_SCHEDULE[k] || ['', ''];
+        const isDefault = Object.prototype.hasOwnProperty.call(DEFAULT_OFFICIAL_SCHEDULE, k);
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2 px-3 font-semibold text-slate-800">${escapeHtml(k)}</td>
+            <td class="py-2 px-3 text-sky-700 font-medium">${escapeHtml(pair[0])}</td>
+            <td class="py-2 px-3 text-indigo-700 font-medium">${escapeHtml(pair[1])}</td>
+            <td class="py-2 px-3 text-xs text-slate-500">${isDefault ? '二〇二七年預設船期' : '自訂船期'}</td>
+            <td class="py-2 px-3 text-right">
+              <button
+                type="button"
+                data-del-sched="${escapeHtml(k)}"
+                class="del-sched-btn px-2.5 py-1 text-xs rounded bg-rose-50 hover:bg-rose-100 text-rose-600 font-medium transition cursor-pointer"
+              >
+                刪除
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      document.querySelectorAll('.del-sched-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const targetKey = btn.getAttribute('data-del-sched');
+          delete OFFICIAL_SCHEDULE[targetKey];
+          saveSchedule();
+          renderScheduleTable();
+          calculateAndRenderTab1();
+          showGlobalBanner(`已移除結關日 ${targetKey} 的官方船期設定。`, 'success');
+        });
+      });
+    }
+
+    function renderHolidayChips() {
+      const container = document.getElementById('holidayChipsContainer');
+      if (TAIWAN_HOLIDAYS.length === 0) {
+        container.innerHTML = `<span class="text-xs text-slate-400">目前無自訂放假日（仍會自動避開週六、週日）。</span>`;
+        return;
+      }
+
+      container.innerHTML = TAIWAN_HOLIDAYS.map(h => `
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-white border border-amber-300 text-amber-900">
+          <span>${escapeHtml(h)}</span>
+          <button
+            type="button"
+            data-del-hol="${escapeHtml(h)}"
+            title="移除放假日"
+            class="del-hol-btn text-amber-600 hover:text-rose-600 font-bold cursor-pointer leading-none"
+          >
+            ×
+          </button>
+        </span>
+      `).join('');
+
+      document.querySelectorAll('.del-hol-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const hVal = btn.getAttribute('data-del-hol');
+          TAIWAN_HOLIDAYS = TAIWAN_HOLIDAYS.filter(item => item !== hVal);
+          saveHolidays();
+          renderHolidayChips();
+          calculateAndRenderTab1();
+          generateEmailScript();
+          showGlobalBanner(`已移除放假日 ${hVal}，並同步更新計算結果與話術。`, 'success');
+        });
+      });
+    }
+
+    function handleAddSchedule() {
+      const cRaw = document.getElementById('schedClosingInput').value;
+      const eRaw = document.getElementById('schedEtdInput').value;
+      const aRaw = document.getElementById('schedEtaInput').value;
+
+      const cDate = parseDateDefault2027(cRaw, '2027');
+      const eDate = parseDateDefault2027(eRaw, '2027');
+      const aDate = parseDateDefault2027(aRaw, '2027');
+
+      if (!cDate || !eDate || !aDate) {
+        showGlobalBanner('❌ 船期格式錯誤：結關日、預計開船日與預計到港日請輸入有效日期（例如 2027/12/10 或 12/10）。', 'error');
+        return;
+      }
+
+      const cKey = formatYMD(cDate);
+      OFFICIAL_SCHEDULE[cKey] = [formatYMD(eDate), formatYMD(aDate)];
+      saveSchedule();
+      renderScheduleTable();
+
+      document.getElementById('schedClosingInput').value = '';
+      document.getElementById('schedEtdInput').value = '';
+      document.getElementById('schedEtaInput').value = '';
+
+      calculateAndRenderTab1();
+      showGlobalBanner(`✅ 已儲存船期 ${cKey}（開船 ${formatYMD(eDate)}、到港 ${formatYMD(aDate)}）。`, 'success');
+    }
+
+    function handleAddHoliday() {
+      const inputEl = document.getElementById('holidayInput');
+      const parsed = parseDateDefault2027(inputEl.value, '2027');
+
+      if (!parsed) {
+        showGlobalBanner('❌ 放假日格式錯誤，請輸入年/月/日或月/日（例如 2027/05/01 或 05/01）。', 'error');
+        return;
+      }
+
+      const formatted = formatYMD(parsed);
+      if (!TAIWAN_HOLIDAYS.includes(formatted)) {
+        TAIWAN_HOLIDAYS.push(formatted);
+        saveHolidays();
+        renderHolidayChips();
+        calculateAndRenderTab1();
+        generateEmailScript();
+        showGlobalBanner(`✅ 已新增放假日 ${formatted}，並同步更新計算結果與話術。`, 'success');
+      } else {
+        showGlobalBanner(`ℹ️ 放假日 ${formatted} 已在清單中。`, 'info');
+      }
+
+      inputEl.value = '';
+    }
+
+    function handleResetAllDefaults() {
+      monthlyClosingsMap = cloneMonthlyClosings();
+      TAIWAN_HOLIDAYS = [...DEFAULT_TAIWAN_HOLIDAYS].sort();
+      OFFICIAL_SCHEDULE = cloneOfficialSchedule();
+
+      saveMonthlyClosings();
+      saveHolidays();
+      saveSchedule();
+
+      renderMonthlyScheduleEditor();
+      renderScheduleTable();
+      renderHolidayChips();
+
+      const selM = parseInt(document.getElementById('calcMonthSelect').value, 10) || 12;
+      const defaultDatesStr = (monthlyClosingsMap[selM] || []).join(',');
+      document.getElementById('closingDateInput').value = defaultDatesStr;
+      document.getElementById('cutoffListInput').value = defaultDatesStr;
+
+      calculateAndRenderTab1();
+      generateEmailScript();
+      showGlobalBanner('↺ 已還原為二〇二七年每月結關船期、官方船期與放假日預設資料。', 'success');
+    }
+
+    // =========================================================================
+    // 8. 剪貼簿複製工具
+    // =========================================================================
+    function copyTextToClipboard(text, onDone) {
+      if (!text) {
+        onDone(false);
+        return;
+      }
+
+      let ok = false;
+      const helper = document.createElement('textarea');
+      helper.value = text;
+      helper.setAttribute('readonly', '');
+      helper.style.position = 'fixed';
+      helper.style.left = '-9999px';
+      helper.style.top = '0';
+      document.body.appendChild(helper);
+
+      try {
+        helper.focus();
+        helper.select();
+        helper.setSelectionRange(0, text.length);
+        ok = document.execCommand('copy');
+      } catch (err) {
+        ok = false;
+      } finally {
+        document.body.removeChild(helper);
+      }
+
+      if (!ok && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        navigator.clipboard.writeText(text).then(() => onDone(true)).catch(() => onDone(false));
+        return;
+      }
+
+      onDone(ok);
+    }
+
+    // =========================================================================
+    // 9. 初始化與事件繫結
+    // =========================================================================
+    document.addEventListener('DOMContentLoaded', () => {
+      loadPersistedData();
+      renderMonthlyScheduleEditor();
+      renderScheduleTable();
+      renderHolidayChips();
+      calculateAndRenderTab1();
+      generateEmailScript();
+
+      try {
+        const savedTab = localStorage.getItem(STORAGE_KEYS.ACTIVE_TAB);
+        if (savedTab === 'script' || savedTab === 'schedule') {
+          switchTab(savedTab);
+        }
+      } catch (err) {
+        // 忽略
+      }
+
+      // 分頁切換
+      document.getElementById('tabBtnSchedule').addEventListener('click', () => switchTab('schedule'));
+      document.getElementById('tabBtnScript').addEventListener('click', () => switchTab('script'));
+
+      // 共用設定面板開關
+      const toggleSettingsBtn = document.getElementById('toggleSharedSettingsBtn');
+      const settingsPanel = document.getElementById('sharedSettingsPanel');
+      toggleSettingsBtn.addEventListener('click', () => {
+        const willOpen = settingsPanel.classList.contains('hidden');
+        settingsPanel.classList.toggle('hidden', !willOpen);
+        toggleSettingsBtn.textContent = willOpen ? '🔼 收合設定面板' : '⚙️ 船期與放假日管理';
+      });
+
+      // 設定面板 CRUD
+      document.getElementById('editMonthSelect').addEventListener('change', renderMonthlyScheduleEditor);
+      document.getElementById('addMonthlyCutoffBtn').addEventListener('click', handleAddMonthlyCutoff);
+      document.getElementById('newMonthlyCutoffInput').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          handleAddMonthlyCutoff();
+        }
+      });
+
+      document.getElementById('addScheduleBtn').addEventListener('click', handleAddSchedule);
+      document.getElementById('addHolidayBtn').addEventListener('click', handleAddHoliday);
+      document.getElementById('holidayInput').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          handleAddHoliday();
+        }
+      });
+      document.getElementById('resetAllDefaultsBtn').addEventListener('click', handleResetAllDefaults);
+
+      // 分頁一事件
+      document.getElementById('calcMonthSelect').addEventListener('change', handleCalcMonthSelectChange);
+
+      const closingInput = document.getElementById('closingDateInput');
+      document.getElementById('calcScheduleBtn').addEventListener('click', calculateAndRenderTab1);
+      closingInput.addEventListener('input', calculateAndRenderTab1);
+      closingInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          calculateAndRenderTab1();
+        }
+      });
+
+      const customerReplyTextarea = document.getElementById('customerReplyTextarea');
+      document.getElementById('copyCustomerReplyBtn').addEventListener('click', () => {
+        copyTextToClipboard(customerReplyTextarea.value, (ok) => {
+          const iconEl = document.getElementById('copyCustomerReplyIcon');
+          const labelEl = document.getElementById('copyCustomerReplyLabel');
+          if (ok) {
+            iconEl.textContent = '✅';
+            labelEl.textContent = '已複製客人話術！';
+            showGlobalBanner('✅ 已複製可直接貼給客人的話術！', 'success');
+          } else {
+            iconEl.textContent = '⚠️';
+            labelEl.textContent = '請手動複製';
+            customerReplyTextarea.select();
+            showGlobalBanner('⚠️ 已全選客人話術，請按複製快捷鍵複製。', 'warn');
+          }
+          setTimeout(() => {
+            iconEl.textContent = '📋';
+            labelEl.textContent = '一鍵複製客人話術';
+          }, 2200);
+        });
+      });
+
+      // 分頁二事件（維持發信版本）
+      const cutoffListInput = document.getElementById('cutoffListInput');
+      const scriptTextarea = document.getElementById('scriptTextarea');
+
+      document.getElementById('scriptMonthSelect').addEventListener('change', handleScriptMonthSelectChange);
+
+      document.getElementById('loadSelectedMonthEmailBtn').addEventListener('click', () => {
+        const m = parseInt(document.getElementById('scriptMonthSelect').value, 10) || 12;
+        cutoffListInput.value = (monthlyClosingsMap[m] || []).join(',');
+        generateEmailScript();
+      });
+
+      document.getElementById('generateScriptBtn').addEventListener('click', generateEmailScript);
+      cutoffListInput.addEventListener('input', generateEmailScript);
+      cutoffListInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          generateEmailScript();
+        }
+      });
+
+      document.getElementById('copyScriptBtn').addEventListener('click', () => {
+        copyTextToClipboard(scriptTextarea.value, (ok) => {
+          const iconEl = document.getElementById('copyScriptIcon');
+          const labelEl = document.getElementById('copyScriptLabel');
+          if (ok) {
+            iconEl.textContent = '✅';
+            labelEl.textContent = '已複製話術！';
+            showGlobalBanner('✅ 發信話術已複製到剪貼簿！', 'success');
+          } else {
+            iconEl.textContent = '⚠️';
+            labelEl.textContent = '請手動複製';
+            scriptTextarea.select();
+            showGlobalBanner('⚠️ 已全選話術內容，請按複製快捷鍵複製。', 'warn');
+          }
+          setTimeout(() => {
+            iconEl.textContent = '📄';
+            labelEl.textContent = '一鍵複製話術';
+          }, 2200);
+        });
+      });
+    });
+  </script>
+</body>
+</html>
