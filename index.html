@@ -91,7 +91,7 @@
         <div class="space-y-1">
           <div class="flex flex-wrap items-center gap-2.5">
             <h1 class="text-lg sm:text-2xl font-bold tracking-tight text-slate-900">
-              2027 海運時效與月結關工具箱
+              2027 海運時效表
             </h1>
             <span class="text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-200 px-2.5 py-0.5 rounded-full">
               二〇二七年度
@@ -1079,7 +1079,7 @@
       ];
       results.forEach((r, idx) => {
         replyLines.push(`${formatSlashMD(r.baseDate)}結關`);
-        replyLines.push(`- 文件需在${formatSlashMD(r.fDate)}前提供給`);
+        replyLines.push(`- 文件需在${formatSlashMD(r.fDate)}前提供`);
         replyLines.push(`- 貨物需在${formatSlashMD(r.cDate)}前備送達`);
         if (idx < results.length - 1) {
           replyLines.push('');
