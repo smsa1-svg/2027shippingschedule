@@ -1621,7 +1621,7 @@
         const pv = previewHref(it.file);
         const cls = 'ml-1.5 text-xs font-semibold text-amber-700 hover:text-amber-900 underline';
         const preview = pv ? `<a href="${escapeHtml(pv)}" target="_blank" rel="noopener noreferrer" class="${cls}">預覽</a>` : '';
-        const dl = `<a href="${escapeHtml(it.file)}" download="${escapeHtml(it.name)}" class="${cls}">下載</a>`;
+        const dl = `<a href="${escapeHtml(it.file)}" download="${escapeHtml(it.name)}" data-dl="${escapeHtml(it.name)}" class="${cls}">下載</a>`;
         return `<span class="inline-block mr-4">${escapeHtml(it.name)} ${preview} ${dl}</span>`;
       };
       document.getElementById('customsFileList').innerHTML = CUSTOMS_FILES.map(row => {
@@ -1630,6 +1630,24 @@
         const note = row.note ? ` <span class="text-xs text-slate-500">${escapeHtml(row.note)}</span>` : '';
         return `<li>${row.no ? `<b>${escapeHtml(row.no)}</b>` : ''}${body}${note}</li>`;
       }).join('');
+
+      // 下載：先取回檔案再用中文檔名存檔（伺服器附帶的英文檔名會蓋過 download 屬性，所以不能直接下載連結）
+      document.getElementById('customsFileList').addEventListener('click', async e => {
+        const a = e.target.closest('a[data-dl]');
+        if (!a || !/^https?:$/.test(location.protocol)) return;
+        e.preventDefault();
+        try {
+          const r = await fetch(a.getAttribute('href'));
+          if (!r.ok) throw new Error(r.status);
+          const url = URL.createObjectURL(await r.blob());
+          const t = document.createElement('a');
+          t.href = url; t.download = a.dataset.dl;
+          document.body.appendChild(t); t.click(); t.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 2000);
+        } catch (err) {
+          showGlobalBanner('❌ 下載失敗，網站上找不到檔案：' + a.dataset.dl, 'error');
+        }
+      });
 
       document.getElementById('copyCustomsBtn').addEventListener('click', () => {
         copyTextToClipboard(ta.value, ok => {
