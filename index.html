@@ -487,7 +487,7 @@
       <div class="surface-card p-4 sm:p-6 space-y-3">
         <h2 class="text-base sm:text-lg font-bold text-slate-800">📎 需一併附上的文件（對應話術第 1～6 項）</h2>
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <p class="text-xs text-slate-500">可先按「預覽」瀏覽內容，確認後再按「下載」。檔案放在工具的 files 資料夾，更新後重新部署，所有人都會拿到新版。</p>
+          <p class="text-xs text-slate-500">可先按「預覽」瀏覽內容，確認後再按「下載」。檔案與工具放在同一層，更新後重新部署，所有人都會拿到新版。</p>
         </div>
         <ol id="customsFileList" class="space-y-1.5 text-sm text-slate-800 list-none pl-0"></ol>
       </div>
@@ -1584,24 +1584,24 @@
       ['customerReplyTextarea', 'scriptTextarea', 'customsTextarea'].forEach(id => autosize(document.getElementById(id)));
     }
 
-    // ★ 附件清單：file 是檔案在 files 資料夾裡的路徑；file 留空表示「尚未放入」。
-    //   更新檔案時，直接用同檔名覆蓋 files 裡的檔案，再重新部署即可。
+    // ★ 附件清單：file 是檔案名稱（與 index.html 放在同一層）；file 留空表示「尚未放入」。
+    //   更新檔案時，直接用同檔名覆蓋，再重新部署即可。
     const CUSTOMS_FILES = [
-      { no: '1. invoice：', items: [{ name: 'Goodmaji_Invoice (紅字範本).xls', file: 'files/goodmaji-invoice.xls' }] },
-      { no: '2. packing：', items: [{ name: 'Goodmaji_Packinglist (紅字範本).xlsx', file: 'files/goodmaji-packinglist.xlsx' }] },
+      { no: '1. invoice：', items: [{ name: 'Goodmaji_Invoice (紅字範本).xls', file: 'goodmaji-invoice.xls' }] },
+      { no: '2. packing：', items: [{ name: 'Goodmaji_Packinglist (紅字範本).xlsx', file: 'goodmaji-packinglist.xlsx' }] },
       { no: '3. 委任書：', items: [
-        { name: '個案委任書-空白.pdf', file: 'files/poa-case-blank.pdf' },
-        { name: '長期委任書（紅色部分請修改為您的資料）.doc', file: 'files/poa-long.doc' }] },
+        { name: '個案委任書-空白.pdf', file: 'poa-case-blank.pdf' },
+        { name: '長期委任書（紅色部分請修改為您的資料）.doc', file: 'poa-long.doc' }] },
       { no: '4. 檢核表：', items: [
-        { name: '出口報關檢核表.doc', file: 'files/checklist.doc' },
-        { name: '出口檢核表 -- 新版.doc.pdf', file: 'files/checklist-new.pdf' }] },
-      { no: '5. 洋貨具結書：', note: '（非台製商品才需要）', items: [{ name: '復運出口案件廠商具結書（新洋貨具結書）.doc', file: 'files/affidavit.doc' }] },
+        { name: '出口報關檢核表.doc', file: 'checklist.doc' },
+        { name: '出口檢核表 -- 新版.doc.pdf', file: 'checklist-new.pdf' }] },
+      { no: '5. 洋貨具結書：', note: '（非台製商品才需要）', items: [{ name: '復運出口案件廠商具結書（新洋貨具結書）.doc', file: 'affidavit.doc' }] },
       { no: '6. 嘜頭：', empty: '尚無範本' },
       { sep: '其他文件' },
       { no: '', items: [
-        { name: '好馬吉出貨 注意事項.pdf', file: 'files/notes.pdf' },
-        { name: '客戶資料表.xlsx', file: 'files/customer-form.xlsx' },
-        { name: 'XXX廠商 分箱明細 範本.xlsx', file: 'files/packing-detail-template.xlsx' }] }
+        { name: '好馬吉出貨 注意事項.pdf', file: 'notes.pdf' },
+        { name: '客戶資料表.xlsx', file: 'customer-form.xlsx' },
+        { name: 'XXX廠商 分箱明細 範本.xlsx', file: 'packing-detail-template.xlsx' }] }
     ];
 
     const DEFAULT_CUSTOMS_SCRIPT = "海運正式報關：TWD 2200 (未稅)\n\n為加快海運作業安排，請依照以下固定格式發信\n\n一、預定航班\n\n海運正式報關請準備以下文件：\n\n🔹信件主旨\n結關日期+出口國+報關類型+公司名稱\n例: 0821 MY 海運正式報關 XXX有限公司\n\n🔹內文範例\n1.預計海運出口的結關日-----08/21\n2.出口報關：XXX有限公司\n3.卡車安排：（專車/併車）\n4. 貨量: (預估立方尺【CBM】數)\n5. 保險：（需要/不需要）\n\n🔹  提供出口文件:\n1. invoice : 提供 Excel 電子檔\n2. packing :提供 Excel 電子檔\n3. 委任書: 提供用印掃描PDF電子檔\n4. 檢核表: 提供Word電子檔，\n5.洋貨具結書:出口內容物有 *非台製商品才需要提供*，提供用印掃描PDF電子檔\n6. 嘜頭: 提供PDF電子檔\n\n【電子文件發信】\nop3@goodmaji.com\n副本: smop@goodmaji.com\n-----------------------------------\n📍【用印正本文件各一份】\n1. invoice : 抬頭應改為貴司資訊，填妥後需蓋上公 司 大小章\n2. packing :抬頭應改為貴司資訊，填妥後需蓋上公司 大小章\n3. 委任書: 只需要填寫【委任人】，其他欄位不需要填寫，填妥後需蓋上公司 大小章+發票章\n4. 檢核表: 幣別&金額、品名及用途材質：可寫”詳見invoice\"\n5. 洋貨具結書:出口內容物有 非台製商品才需要提供 ，填妥後需蓋上公司大小章+發票章\n\n海運正本文件可以寄到:\n和益報關有限公司\n地址: 200基隆市仁愛區忠一路14號8樓\nTEL: (02)2426-0260\nTO:朱婠蓁 收\n\n*如需打版，木棧板必須為煙燻版\n⚠️ 提醒：如當日船班提前滿位，將以提供完整資料之廠商為優先。若有加開船班，會再另行通知~\n\n如有其他問題，請連繫:\n好馬吉-郭小姐\n02-77309898 #113\n\n謝謝\nHave a good day.";
