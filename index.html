@@ -872,9 +872,24 @@
         return `<div class="surface-card p-3.5 sm:p-4"><div class="flex flex-wrap items-baseline justify-between gap-2"><div class="text-sm font-bold text-slate-800">${sg.name}　<span class="font-medium text-slate-500">${sg.sub}</span></div><div class="text-xs text-slate-500">${fmt(sg.a)} → ${fmt(sg.b)}</div></div><div class="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-slate-700"><span>日曆天 <b>${r.days}</b></span><span>扣除 <b class="text-rose-600">${r.ded.length}</b></span><span>實際天數 <b class="text-emerald-700 text-lg">${r.work}</b></span><span class="text-xs text-slate-400">${sg.note}</span></div><div class="mt-2 flex flex-wrap gap-1.5">${chips}</div></div>`;
       }).join('');
       const c2d = countClosingToDeliveryWorkdays(close, delivered);
-      const total = used ? `<div class="surface-card p-4 sm:p-5 border border-emerald-200 bg-emerald-50/60"><div class="text-sm font-bold text-emerald-800">📊 合計（已填寫的 ${used} 個區段）</div><div class="mt-2 flex flex-wrap items-center gap-x-6 gap-y-1 text-sm text-slate-700"><span>日曆天 <b>${totalDays}</b></span><span>共扣除 <b class="text-rose-600">${totalDed}</b></span><span>實際作業天數 <b class="text-emerald-700 text-xl">${totalWork}</b></span></div>${c2d ? `<div class="text-xs text-slate-600 mt-1.5">結關到派達：${fmt(close)} → ${fmt(delivered)}（扣除台灣假日與六日 <b>${c2d.ded.length}</b> 天，實算 <b>${c2d.work}</b> 工作天）</div>` : ''}</div>` : '<div class="text-sm text-slate-400 text-center py-4">請在上方填入實際日期，這裡會顯示每一段的工作天。</div>';
+      const c2dCard = c2d
+        ? `<div class="surface-card p-4 sm:p-5 border border-sky-200 bg-sky-50/40">
+            <div class="flex flex-wrap items-baseline justify-between gap-2">
+              <div class="text-sm font-bold text-sky-900">⏱️ 結關 → 派達工作天</div>
+              <div class="text-xs text-slate-500">${fmt(close)} → ${fmt(delivered)}</div>
+            </div>
+            <div class="mt-2 flex flex-wrap items-center gap-x-6 gap-y-1 text-sm text-slate-700">
+              <span>日曆天 <b>${c2d.days}</b></span>
+              <span>扣除週末與假日 <b class="text-rose-600">${c2d.ded.length}</b></span>
+              <span>實際工作天 <b class="text-emerald-700 text-xl">${c2d.work}</b></span>
+            </div>
+          </div>`
+        : (close && delivered && delivered < close
+          ? `<div class="surface-card p-4 border border-rose-200 text-xs text-rose-600">⚠️ 派達日（${fmt(delivered)}）早於結關日（${fmt(close)}）</div>`
+          : '');
+      const total = used ? `<div class="surface-card p-4 sm:p-5 border border-emerald-200 bg-emerald-50/60"><div class="text-sm font-bold text-emerald-800">📊 合計（已填寫的 ${used} 個區段）</div><div class="mt-2 flex flex-wrap items-center gap-x-6 gap-y-1 text-sm text-slate-700"><span>日曆天 <b>${totalDays}</b></span><span>共扣除 <b class="text-rose-600">${totalDed}</b></span><span>實際作業天數 <b class="text-emerald-700 text-xl">${totalWork}</b></span></div>${c2d ? `<div class="text-xs text-slate-600 mt-1.5">結關到派達：${fmt(close)} → ${fmt(delivered)}（扣除台灣假日與六日 <b>${c2d.ded.length}</b> 天，實算 <b>${c2d.work}</b> 工作天）</div>` : ''}</div>` : (c2dCard ? '' : '<div class="text-sm text-slate-400 text-center py-4">請在上方填入實際日期，這裡會顯示每一段的工作天。</div>');
       const warn = outOfRange ? '<div class="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">⚠️ 有日期不在 2027 年，這些日期只會扣除週六日，台灣與馬來西亞假日清單只涵蓋 2027 年。</div>' : '';
-      out.innerHTML = total + warn + cards;
+      out.innerHTML = c2dCard + total + warn + cards;
     }
 
     document.addEventListener('DOMContentLoaded', () => {
