@@ -313,12 +313,13 @@
           <p class="text-xs text-slate-500 mt-0.5">同行（如 GNF、BOLT）通知有貨要出時使用。選好下方情況，信件會自動組合，只會加入你選的項目。</p>
         </div>
         <div id="cfControls" class="space-y-4"></div>
+        <div id="cfFiles" class="rounded-xl border border-pink-200 bg-pink-50 p-3 text-sm text-slate-700"></div>
       </div>
       <div class="surface-card p-4 sm:p-6 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 class="text-base sm:text-lg font-bold text-slate-800">✉️ 信件內容</h2>
-            <p class="text-xs text-slate-500 mt-0.5">更改選項會重新產生內容；要手動微調，請在最後一步再改。</p>
+            <p class="text-xs text-slate-500 mt-0.5">更改選項會重新產生內容；要手動微調，請在最後一步再改。<br>短信會自動帶入 Gmail；長信會跳提醒，請按 Ctrl+V（Mac 按 ⌘V）貼上。</p>
           </div>
           <div class="flex flex-wrap gap-2">
             <button id="cfGmailBtn" type="button" title="會開啟 Gmail 寫信視窗，收件者、副本、主旨與內文已自動填好（可在設定面板的「話術與郵件範本」修改），確認後按「傳送」" class="px-3 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition cursor-pointer">✉️ 帶入內容並開啟 Gmail</button>
@@ -1031,7 +1032,7 @@
     // =========================================================================
     const SG_KEY = 'toolbox_2027_sg_flag_v1';
     const SCHEDULE_RULES = {
-      etd:      { days: 5, cal: 'TW'  },  // 結關 → 開船
+      etd:      { days: 5, cal: 'TWH' },  // 結關 → 開船
       eta:      { days: 7, cal: 'SEA' },  // 開船 → 到港
       clear:    { days: 3, cal: 'MY'  },  // 到港 → 清關完畢
       unstuff:  { days: 3, cal: 'MY'  },  // 清關 → 拆櫃
@@ -1053,7 +1054,7 @@
     }
     function addWorkdays(d, n, cal) {
       let cur = d, left = n, guard = 0;
-      while (left > 0 && guard++ < 400) { cur = addDays(cur, 1); if (!isOffFor(cur, cal)) left--; }
+      while (left > 0 && guard++ < 400) { cur = addDays(cur, 1); if (cal === 'TWH' ? !TAIWAN_HOLIDAYS.includes(formatYMD(cur)) : !isOffFor(cur, cal)) left--; }
       return cur;
     }
     // 星期標籤：紅色代表「該地」的週末或假日（台灣日期看台灣、馬來西亞日期看馬來西亞）
@@ -1171,6 +1172,7 @@
       { id: 'pfee', title: '💰 提貨費', def: 'none', opts: [['none', '不提'], ['payee', '提貨費由收件方承擔'], ['ask', '詢問是否可以安排']] }
     ];
     const CF_CHECKS = [
+      ['first', '首次合作客戶：請對方回填【客戶資料表】', false],
       ['docs', '附上出口文件說明（電子檔＋用印正本＋寄送方式）', true],
       ['seaBody', '海運內文範例（結關日、出口報關、卡車安排、貨量、保險）', true],
       ['poa', '長委說明（用印份數）', false],
@@ -1224,6 +1226,8 @@
       if (customs === 'shipper') P.push(`${M}正式報關: ${price}，報關費由貴司支付`);
       if (customs === 'ask') P.push(`請問是否需要報關？報關費是否由貴司這裡支付呢？\n${M}正式報關: ${price}`);
 
+      if (on('first')) P.push('請再協助回填附件的【客戶資料表】，方便我們後續為您出帳' + (customs === 'ask' || customs === 'shipper' ? '' : `\n${M}正式報關費用: ${price.replace('TWD', 'NT')}`));
+
       const isSG = cfEl('sgCustomer').checked;
       const list = sea && on('dates') ? parseClosingListFromInput(cfEl('closingDateInput').value) : null;
       const dates = list && !list.error ? list.dates : [];
@@ -1250,8 +1254,8 @@
         if (on('poa')) stamp.push('若需申請長委：\n1. Invoice：蓋上公司大小章\n2. Packing List：蓋上公司大小章\n3. 個案委任書：蓋上公司大小章＋發票章\n4. 長期委任書：蓋上公司大小章＋發票章，需提供兩份\n5. 檢核表：不須蓋章');
         P.push(...head, ...stamp);
       }
-      if (pfee === 'payee') P.push('提貨費會由收件方承擔');
-      if (pfee === 'ask') P.push(amt ? `提貨費：TWD${amt} (未稅)，請問是否可以安排~` : '提貨費部分，請問是否可以安排~');
+      if (pickup === 'pick' && pfee === 'payee') P.push(amt ? `提貨費 TWD${amt} (未稅) 會由收件方承擔` : '提貨費會由收件方承擔');
+      if (pickup === 'pick' && pfee === 'ask') P.push(amt ? `提貨費：TWD${amt} (未稅)，請問是否可以安排~` : '提貨費部分，請問是否可以安排~');
 
       const pickupInfo = '聯繫人：\n電話：\n地址：\n可收貨時間：';
       if (pickup === 'pick') P.push(`此票貨物我們會安排司機前往提貨，請提供取件資訊：\n${pickupInfo}` + (on('t1100') ? '\n\n再請於收貨當日11:00前通知，逾時將延至下一工作日取件' : ''));
@@ -1274,7 +1278,42 @@
       document.removeEventListener('copy', onCopy);
       return ok;
     }
+    const REQ = [['cf_qty', '貨量'], ['cf_mark', '客人嘜頭'], ['cf_cprice', '報關費'], ['cf_pfeeAmt', '提貨費金額']];
+    function neededFiles() {
+      const on = id => cfEl('cf_' + id).checked, f = [];
+      if (on('first')) f.push(['customer-form.xlsx', '客戶資料表.xlsx']);
+      if (on('docs')) f.push(['goodmaji-invoice.xls', 'Invoice範本.xls'], ['goodmaji-packinglist.xlsx', 'Packing範本.xlsx'], ['poa-case-blank.pdf', '個案委任書.pdf'], ['checklist.doc', '出口報關檢核表.doc'], ['affidavit.doc', '洋貨具結書.doc']);
+      if (on('docs') && on('poa')) f.push(['poa-long.doc', '長期委任書.doc']);
+      return f;
+    }
+    function toggleFields() {
+      const show = (el, v) => el && el.classList.toggle('hidden', !v);
+      const on = id => cfEl('cf_' + id).checked, sea = cfRadio('cf_mode') === 'sea', pickup = cfRadio('cf_pickup');
+      const fee = ['shipper', 'ask'].includes(cfRadio('cf_customs')) || on('first');
+      show(cfEl('cf_cprice').closest('label'), fee);
+      show(document.querySelector('input[name=cf_cur]').closest('fieldset'), fee);
+      show(document.querySelector('input[name=cf_pfee]').closest('fieldset'), pickup === 'pick');
+      show(cfEl('cf_pfeeAmt').closest('label'), pickup === 'pick' && cfRadio('cf_pfee') !== 'none');
+      show(cfEl('cf_t1100').closest('label'), pickup === 'pick' || pickup === 'ask');
+      ['seaBody', 'remind'].forEach(id => show(cfEl('cf_' + id).closest('label'), sea));
+      const files = neededFiles();
+      cfEl('cfFiles').innerHTML = '<b>📎 這封信需要附上的檔案</b>' + (files.length
+        ? `<ul class="list-disc pl-5 my-1">${files.map(f => `<li>${f[1]}</li>`).join('')}</ul><button type="button" id="cfDlAll" class="px-3 py-1.5 text-xs font-semibold rounded-lg border border-pink-200 bg-white cursor-pointer">一次下載這些檔案</button><p class="text-xs mt-1">下載後，從瀏覽器下載列把檔案拖進 Gmail。</p>`
+        : '<p>目前不需要附檔。</p>');
+    }
+    // 必填檢查：只檢查目前看得到的欄位
+    function checkRequired(go) {
+      const miss = REQ.filter(([id]) => { const el = cfEl(id); const bad = !el.closest('.hidden') && !el.value.trim(); el.style.outline = bad ? '2px solid #dc2626' : ''; return bad; });
+      if (!miss.length) return go();
+      const d = document.createElement('dialog');
+      d.style.cssText = 'margin:auto;border:0;border-radius:12px;padding:20px;max-width:90vw';
+      d.innerHTML = `<b>這些欄位還沒填：</b><ul style="margin:8px 0 16px">${miss.map(m => `<li>・${m[1]}</li>`).join('')}</ul><button type="button" data-a="back" style="padding:6px 12px;border:1px solid #cbd5e1;border-radius:8px;margin-right:8px">回去填</button><button type="button" data-a="go" style="padding:6px 12px;border-radius:8px;background:#e11d48;color:#fff">仍要繼續</button>`;
+      d.addEventListener('click', e => { const a = e.target.dataset.a; if (!a) return; d.close(); if (a === 'go') go(); else cfEl(miss[0][0]).focus(); });
+      d.addEventListener('close', () => d.remove());
+      document.body.appendChild(d); d.showModal();
+    }
     function renderConfirm() {
+      toggleFields();
       cfEl('cf_dateBox').classList.toggle('hidden', cfRadio('cf_mode') !== 'sea');
       const r = buildConfirmText();
       const out = cfEl('cfOutput');
@@ -1293,16 +1332,41 @@
         cfEl('cfCopyLabel').textContent = ok ? '已複製內容！' : '請手動複製';
         setTimeout(() => { cfEl('cfCopyIcon').textContent = '📋'; cfEl('cfCopyLabel').textContent = '一鍵複製內容'; }, 2000);
       };
-      cfEl('cfGmailBtn').addEventListener('click', () => {
-        const ok = copyRich(cfEl('cfBody') || cfEl('cfOutput'));
-        openGmail({ cc: TEMPLATES.mail_cc.trim(), subject: buildConfirmText().subject });
-        showGlobalBanner(ok ? '📋 內容已複製，請在 Gmail 內文按 Ctrl+V 貼上（粗體會保留）。' : '⚠️ 無法自動複製，請手動選取內容複製。', ok ? 'success' : 'warn');
-      });
-      cfEl('cfCopyBtn').addEventListener('click', () => {
+      cfEl('cfGmailBtn').addEventListener('click', () => checkRequired(() => {
+        const el = cfEl('cfBody') || cfEl('cfOutput');
+        const cc = TEMPLATES.mail_cc.trim(), subject = buildConfirmText().subject, body = el.innerText;
+        const q = encodeURIComponent;
+        // 與 openGmail 相同的長度上限；有粗體的信也用貼上，才能保留格式
+        const isLong = el.querySelector('b') || `https://mail.google.com/mail/?view=cm&fs=1&tf=1&to=&cc=${q(cc)}&su=${q(subject)}&body=${q(body)}`.length > 7000;
+        if (!isLong) return openGmail({ cc, subject, body });
+        const d = document.createElement('dialog');
+        d.style.cssText = 'margin:auto;border:0;border-radius:12px;padding:20px;max-width:min(360px,90vw)';
+        d.innerHTML = '<b>這封信超過自動帶入的限制</b><p style="margin:8px 0 16px">按「開啟 Gmail」後，內容會先複製好，請在信件內文按 Ctrl+V（Mac 按 ⌘V）貼上。</p><button type="button" data-a="no" style="padding:6px 12px;border:1px solid #cbd5e1;border-radius:8px;margin-right:8px">取消</button><button type="button" data-a="go" style="padding:6px 12px;border-radius:8px;background:#e11d48;color:#fff">開啟 Gmail</button>';
+        d.addEventListener('click', e => {
+          const a = e.target.dataset.a; if (!a) return;
+          if (a === 'go') {
+            const ok = copyRich(el);
+            openGmail({ cc, subject });
+            showGlobalBanner(ok ? '📋 內容已複製，請在 Gmail 內文按 Ctrl+V 貼上。' : '⚠️ 無法自動複製，請手動選取內容複製。', ok ? 'success' : 'warn');
+          }
+          d.close();
+        });
+        d.addEventListener('close', () => d.remove());
+        document.body.appendChild(d); d.showModal();
+      }));
+      cfEl('cfCopyBtn').addEventListener('click', () => checkRequired(() => {
         const ok = copyRich(cfEl('cfOutput'));
         flash(ok);
         showGlobalBanner(ok ? '✅ 確認信內容已複製到剪貼簿！' : '⚠️ 無法自動複製，請手動選取內容複製。', ok ? 'success' : 'warn');
+      }));
+      cfEl('cfFiles').addEventListener('click', e => {
+        if (e.target.id !== 'cfDlAll') return;
+        neededFiles().forEach(([file, name], i) => setTimeout(() => {
+          const l = document.createElement('a'); l.href = file; l.download = name;
+          document.body.appendChild(l); l.click(); l.remove();
+        }, i * 400));
       });
+      REQ.forEach(([id]) => cfEl(id).closest('label').firstChild.after(Object.assign(document.createElement('span'), { textContent: ' *', style: 'color:#dc2626' })));
       renderConfirm();
     });
   </script>
