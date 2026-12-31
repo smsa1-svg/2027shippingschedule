@@ -237,7 +237,7 @@
             <input id="closingDateInput" type="text" value="2027/12/10,2027/12/23" placeholder="例如 2027/12/10,2027/12/23 或 12/24" class="flex-1 px-3.5 py-2.5 text-sm sm:text-base border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500" />
             <button id="calcScheduleBtn" type="button" class="px-5 py-2.5 text-sm sm:text-base font-semibold rounded-xl bg-sky-600 hover:bg-sky-700 active:bg-sky-800 text-white shadow-sm transition cursor-pointer shrink-0">立即計算</button>
           </div>
-        <label class="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer select-none"><input id="sgCustomer" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-sky-600" /> 🇸🇬 新加坡客人（派達後再 +3 個工作天送達）</label>
+        <label class="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer select-none"><input id="sgCustomer" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-sky-600" /> 🇸🇬 新加坡客人（派達後再 +3 天送達，含六日）</label>
         </div>
       </div>
 
@@ -1033,11 +1033,11 @@
     const SG_KEY = 'toolbox_2027_sg_flag_v1';
     const SCHEDULE_RULES = {
       etd:      { days: 5, cal: 'TWH' },  // 結關 → 開船
-      eta:      { days: 7, cal: 'SEA' },  // 開船 → 到港
-      clear:    { days: 3, cal: 'MY'  },  // 到港 → 清關完畢
-      unstuff:  { days: 3, cal: 'MY'  },  // 清關 → 拆櫃
-      delivery: { days: 3, cal: 'MY'  },  // 拆櫃 → 派達
-      sg:       { days: 3, cal: 'MY'  }   // 派達 → 送達新加坡（新加坡客人）
+      eta:      { days: 7, cal: 'CAL' },  // 開船 → 到港
+      clear:    { days: 3, cal: 'CAL' },  // 到港 → 清關完畢
+      unstuff:  { days: 3, cal: 'CAL' },  // 清關 → 拆櫃
+      delivery: { days: 3, cal: 'CAL' },  // 拆櫃 → 派達
+      sg:       { days: 3, cal: 'CAL' }   // 派達 → 送達新加坡（新加坡客人）
     };
 
     function getMyHolidaySet() {
@@ -1054,7 +1054,7 @@
     }
     function addWorkdays(d, n, cal) {
       let cur = d, left = n, guard = 0;
-      while (left > 0 && guard++ < 400) { cur = addDays(cur, 1); if (cal === 'TWH' ? !TAIWAN_HOLIDAYS.includes(formatYMD(cur)) : !isOffFor(cur, cal)) left--; }
+      while (left > 0 && guard++ < 400) { cur = addDays(cur, 1); if (cal === 'CAL' ? true : cal === 'TWH' ? !TAIWAN_HOLIDAYS.includes(formatYMD(cur)) : !isOffFor(cur, cal)) left--; }
       return cur;
     }
     // 星期標籤：紅色代表「該地」的週末或假日（台灣日期看台灣、馬來西亞日期看馬來西亞）
@@ -1142,7 +1142,7 @@
               <h4 class="mt-0 mb-1.5 font-bold text-slate-600 text-sm">🚚 最終派送</h4>
               <p class="text-base text-emerald-700 font-bold my-0.5">預計派達：${formatYMD(r.deliveryDate)}${wdTag(r.deliveryDate, 'MY')}</p>
               ${isSG ? `<p class="text-base text-emerald-700 font-bold my-0.5">預計送達新加坡：${formatYMD(r.sgDate)}${wdTag(r.sgDate, 'MY')}</p>` : ''}
-              <p class="text-xs text-slate-600 mt-1">⏱️ 結關至${isSG ? '送達' : '派達'}日曆 <b>${calDays}</b> 天，共 <b>${workTotal}</b> 個工作天（台灣 ${R.etd.days}＋海運 ${R.eta.days}＋馬來西亞 ${myDays}${isSG ? `＋新加坡 ${R.sg.days}` : ''}）　💡 建議報週：<b>${formatPaddedMD(r.deliveryDate)}</b> 那一週</p>
+              <p class="text-xs text-slate-600 mt-1">⏱️ 結關至${isSG ? '送達' : '派達'}日曆 <b>${calDays}</b> 天　💡 建議報週：<b>${formatPaddedMD(r.deliveryDate)}</b> 那一週</p>
             </div>
           </div>`;
       }).join('');
